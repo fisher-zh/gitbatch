@@ -63,7 +63,7 @@ def run_operation(operation_name: str, args: Any = None) -> None:
         click.echo(str(exc), err=True)
         raise click.exceptions.Exit(exc.exit_code) from exc
     except KeyboardInterrupt as exc:
-        click.echo("用户中断", err=True)
+        click.echo("Interrupted by user", err=True)
         raise click.exceptions.Exit(130) from exc
 
 

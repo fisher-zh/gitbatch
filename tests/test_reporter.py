@@ -34,21 +34,21 @@ def test_interrupted_exit_code():
     assert command_result.exit_code == 130
 
 
-def test_reporter_outputs_chinese_summary(capsys):
+def test_reporter_outputs_english_summary(capsys):
     reporter = Reporter()
     command_result = aggregate_results(
         (
-            RepoResult(repo_name="repo1", status="success", message="克隆成功"),
-            RepoResult(repo_name="repo2", status="skipped", message="目标目录已存在"),
+            RepoResult(repo_name="repo1", status="success", message="Clone succeeded"),
+            RepoResult(repo_name="repo2", status="skipped", message="Target directory already exists"),
         )
     )
 
     reporter.report_command(command_result)
 
     output = capsys.readouterr().out
-    assert "[repo1] 成功：克隆成功" in output
-    assert "[repo2] 跳过：目标目录已存在" in output
-    assert "汇总：成功 1 个，跳过 1 个，失败 0 个" in output
+    assert "[repo1] success: Clone succeeded" in output
+    assert "[repo2] skipped: Target directory already exists" in output
+    assert "Summary: success 1, skipped 1, failed 0" in output
 
 
 def test_verbose_and_log_file_redact_credentials(capsys, tmp_path):
@@ -61,7 +61,7 @@ def test_verbose_and_log_file_redact_credentials(capsys, tmp_path):
         returncode=128,
         stdout="",
         stderr="failed https://user:token@example.com/repo.git",
-        message="执行失败",
+        message="Command failed",
     )
 
     reporter.report_repo(result)

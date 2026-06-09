@@ -94,7 +94,7 @@ def test_status_reports_clean_repo(tmp_path):
 
     assert result.results[0].status == "success"
     assert "branch main" in result.results[0].message
-    assert "工作区干净" in result.results[0].message
+    assert "working tree clean" in result.results[0].message
 
 
 def test_pull_skips_dirty_worktree(tmp_path):
@@ -106,7 +106,7 @@ def test_pull_skips_dirty_worktree(tmp_path):
     result = PullOperation().run(context, context.config.repos)
 
     assert result.results[0].status == "skipped"
-    assert "未提交变更" in result.results[0].message
+    assert "uncommitted changes" in result.results[0].message
 
 
 def test_pull_uses_rebase_and_configured_branch(tmp_path):

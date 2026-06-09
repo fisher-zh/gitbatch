@@ -24,7 +24,7 @@ def select_repos(
         existing = {repo.name for repo in repos}
         missing = sorted(names - existing)
         if missing:
-            raise SelectionError(f"未找到 repo：{', '.join(missing)}")
+            raise SelectionError(f"Repo not found: {', '.join(missing)}")
         selected = tuple(repo for repo in selected if repo.name in names)
     return selected
 

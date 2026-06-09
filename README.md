@@ -1,49 +1,51 @@
 # gitbatch
 
-`gitbatch` 是一个面向开发者的命令行工具，用于基于单个 YAML 配置文件批量管理多个 Git 仓库。当前版本支持列出仓库、批量克隆、查看状态和批量拉取。
+`gitbatch` is a command-line tool for developers to manage multiple Git repositories in batches from a single YAML configuration file. The current version supports listing repositories, batch cloning, checking status, and batch pulling.
 
-## 功能特性
+Languages: English | [中文](README.zh.md)
 
-- 使用 YAML 文件集中配置多个 Git 仓库
-- 支持按 `group` 或 `repo name` 选择目标仓库
-- 支持 `list`、`clone`、`status`、`pull` 四个内置命令
-- `clone` 对已存在的 Git 仓库默认跳过
-- `pull` 默认使用 `git pull --ff-only`，并在工作区有未提交变更时跳过
-- 使用参数列表调用 `subprocess`，不使用 `shell=True`
-- 默认继承本机 Git、SSH 和 shell 环境
-- 可选通过 `GIT_SSH_COMMAND` 传递自定义 SSH 命令
-- 支持并发执行、dry-run、verbose 输出和 log file
-- 用户可见输出默认使用简体中文
+## Features
 
-## 安装
+- Configure multiple Git repositories in one YAML file
+- Select target repositories by `group` or `repo name`
+- Built-in `list`, `clone`, `status`, and `pull` commands
+- `clone` skips existing Git repositories by default
+- `pull` uses `git pull --ff-only` by default and skips repositories with uncommitted working-tree changes
+- Calls `subprocess` with argument lists and does not use `shell=True`
+- Inherits the local Git, SSH, and shell environment by default
+- Optionally passes a custom SSH command through `GIT_SSH_COMMAND`
+- Supports concurrent execution, dry-run, verbose output, and log files
+- User-visible output uses English by default
 
-开发环境中可使用 editable 安装：
+## Installation
+
+For development, install in editable mode:
 
 ```bash
 python -m pip install -e .
 ```
 
-安装测试依赖：
+Install test dependencies:
 
 ```bash
 python -m pip install -e '.[test]'
 ```
 
-运行测试：
+Run tests:
 
 ```bash
 pytest
 ```
 
-## 配置文件
+## Configuration File
 
-默认配置路径：
+Default configuration path:
 
 ```text
 ~/.gitbatch/config.yaml
 ```
 
-示例配置：
+Example configuration:
 
 ```yaml
 settings:
@@ -52,6 +54,12 @@ settings:
   parallel: 4
   timeout: 300
   # git_ssh_command: "ssh -i ~/.ssh/id_ed25519"
+
+groups:
+  work:
+    base_dir: ~/work-projects
+  personal:
+    base_dir: ~/personal
 
 repos:
   - name: repo1
@@ -69,89 +77,103 @@ repos:
   - name: dotfiles
     url: git@example.com:user/dotfiles.git
     group: personal
-    base_dir: ~/personal
+    base_dir: ~/dotfiles
 ```
 
-## 快速开始
+## Quick Start
 
-列出所有仓库：
+List all repositories:
 
 ```bash
 gitbatch list
 ```
 
-指定配置文件：
+Use a specific configuration file:
 
 ```bash
 gitbatch --config ./config.yaml list
 ```
 
-按分组克隆：
+Clone all missing repositories from the configuration:
+
+```bash
+gitbatch clone
+```
+
+Clone by group:
 
 ```bash
 gitbatch --group work clone
 ```
 
-查看指定仓库状态：
+Check the status of a specific repository:
 
 ```bash
 gitbatch --repo repo1 status
 ```
 
-批量拉取：
+Pull repositories in batches:
 
 ```bash
 gitbatch --group work pull
 ```
 
-使用 rebase 拉取：
+Pull with rebase:
 
 ```bash
 gitbatch --group work pull --rebase
 ```
 
-只预览将执行的操作：
+Preview the operations without executing them:
 
 ```bash
 gitbatch --dry-run --group work clone
 ```
 
-更多使用说明见 [使用文档](docs/usage.md)。
+For more details, see the [Usage Guide](docs/usage.md).
 
-## 命令
+## Maintainer Reading Guide
 
-### 全局参数
+For code maintenance, read the layer README files closest to the code being changed:
 
-| 参数 | 说明 |
-|------|------|
-| `--config <path>` | 指定配置文件路径，默认 `~/.gitbatch/config.yaml` |
-| `--group <name>` | 只选择指定分组的仓库 |
-| `--repo <name>` | 只选择指定仓库，可重复指定 |
-| `--parallel <n>` | 覆盖配置中的并发数，必须大于 0 |
-| `--dry-run` | 只显示将执行的操作，不实际执行 Git 命令 |
-| `--verbose` | 输出详细执行信息 |
-| `--log-file <path>` | 将详细执行信息写入日志文件 |
+- [Core package](src/gitbatch/README.md): CLI dispatch, configuration loading, repository selection, Git execution, reporting, and shared models.
+- [Operations layer](src/gitbatch/operations/README.md): operation abstractions, concurrent runner behavior, and concrete `list` / `clone` / `status` / `pull` logic.
+- [Tests](tests/README.md): test file responsibilities, coverage intent, and where to add future tests.
 
-### 子命令
+## Commands
 
-| 命令 | 说明 |
-|------|------|
-| `list` | 列出配置中的仓库 |
-| `clone` | 克隆缺失的仓库，跳过已存在的 Git 仓库 |
-| `status` | 查看本地仓库状态 |
-| `pull` | 拉取仓库，默认 `--ff-only` |
+### Global Options
 
-## 安全说明
+| Option | Description |
+|--------|-------------|
+| `--config <path>` | Specify the configuration file path. Defaults to `~/.gitbatch/config.yaml` |
+| `--group <name>` | Select only repositories in the specified group |
+| `--repo <name>` | Select only the specified repository. Can be repeated |
+| `--parallel <n>` | Override the configured concurrency. Must be greater than 0 |
+| `--dry-run` | Show the operations that would be executed without running Git commands |
+| `--verbose` | Print detailed execution information |
+| `--log-file <path>` | Write detailed execution information to a log file |
 
-`gitbatch` 不读取、不保存、不托管 SSH private key、token 或 password。工具默认复用当前 shell 环境中的 Git 和 SSH 配置，例如 `ssh-agent`、`~/.ssh/config` 和 `SSH_AUTH_SOCK`。
+### Subcommands
 
-当前版本不暴露 `gitbatch exec`，也不执行任意 shell 命令。所有 Git 调用都通过参数列表执行。
+| Command | Description |
+|---------|-------------|
+| `list` | List repositories from the configuration |
+| `clone` | Clone missing repositories and skip existing Git repositories |
+| `status` | Check local repository status |
+| `pull` | Pull repositories. Defaults to `--ff-only` |
 
-## 退出码
+## Security Notes
 
-| 退出码 | 说明 |
-|--------|------|
-| `0` | 所有目标仓库成功或安全跳过 |
-| `1` | 至少一个仓库操作失败 |
-| `2` | 配置错误或命令参数错误 |
-| `130` | 用户中断 |
+`gitbatch` does not read, store, or host SSH private keys, tokens, or passwords. It reuses the Git and SSH configuration from the current shell environment, such as `ssh-agent`, `~/.ssh/config`, and `SSH_AUTH_SOCK`.
+
+The current version does not expose `gitbatch exec` and does not execute arbitrary shell commands. All Git invocations are executed through argument lists.
+
+## Exit Codes
+
+| Exit Code | Description |
+|-----------|-------------|
+| `0` | All target repositories succeeded or were safely skipped |
+| `1` | At least one repository operation failed |
+| `2` | Configuration error or command argument error |
+| `130` | Interrupted by user |

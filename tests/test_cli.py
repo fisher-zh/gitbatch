@@ -64,4 +64,4 @@ def test_cli_missing_repo_selector_exits_2(tmp_path):
     result = CliRunner().invoke(cli, ["--config", str(config_path), "--repo", "missing", "list"])
 
     assert result.exit_code == 2
-    assert "未找到 repo" in result.output
+    assert "Repo not found" in result.output

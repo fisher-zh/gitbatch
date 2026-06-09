@@ -51,10 +51,48 @@ def test_defaults_and_repo_overrides(tmp_path):
     assert config.settings.default_remote == "origin"
     assert config.settings.parallel == 4
     assert config.settings.timeout == 300
+    assert config.groups == {}
     assert config.repos[0].dir == "repo1"
     assert config.repos[0].base_dir == Path.cwd()
     assert config.repos[1].dir == "custom"
     assert config.repos[1].base_dir == tmp_path / "personal"
+
+
+def test_repo_inherits_group_base_dir(tmp_path):
+    config = parse_config(
+        {
+            "settings": {"base_dir": str(tmp_path / "global")},
+            "groups": {"work": {"base_dir": str(tmp_path / "work")}},
+            "repos": [
+                {"name": "api", "url": "git@example.com:team/api.git", "group": "work"},
+                {"name": "notes", "url": "git@example.com:user/notes.git", "group": "personal"},
+            ],
+        }
+    )
+
+    assert config.groups["work"].base_dir == tmp_path / "work"
+    assert config.repos[0].base_dir == tmp_path / "work"
+    assert config.repos[0].workdir == tmp_path / "work" / "api"
+    assert config.repos[1].base_dir == tmp_path / "global"
+
+
+def test_repo_base_dir_overrides_group_and_global(tmp_path):
+    config = parse_config(
+        {
+            "settings": {"base_dir": str(tmp_path / "global")},
+            "groups": {"work": {"base_dir": str(tmp_path / "work")}},
+            "repos": [
+                {
+                    "name": "api",
+                    "url": "git@example.com:team/api.git",
+                    "group": "work",
+                    "base_dir": str(tmp_path / "override"),
+                }
+            ],
+        }
+    )
+
+    assert config.repos[0].base_dir == tmp_path / "override"
 
 
 def test_expand_path_handles_home_env_and_relative(monkeypatch, tmp_path):
@@ -72,6 +110,9 @@ def test_expand_path_handles_home_env_and_relative(monkeypatch, tmp_path):
         {"repos": [{"url": "git@example.com:org/repo.git"}]},
         {"repos": [{"name": "repo"}]},
         {"settings": {"parallel": 0}, "repos": []},
+        {"groups": [], "repos": []},
+        {"groups": {"work": []}, "repos": []},
+        {"groups": {"work": {"base_dir": 1}}, "repos": []},
         {"repos": [{"name": "repo", "url": "a"}, {"name": "repo", "url": "b"}]},
     ],
 )

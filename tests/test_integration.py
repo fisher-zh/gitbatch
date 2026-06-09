@@ -51,11 +51,11 @@ def test_cli_clone_status_and_pull_golden_path(tmp_path):
     pull_result = runner.invoke(cli, ["--config", str(config_path), "pull"])
 
     assert clone_result.exit_code == 0
-    assert "克隆成功" in clone_result.output
+    assert "Clone succeeded" in clone_result.output
     assert status_result.exit_code == 0
-    assert "工作区干净" in status_result.output
+    assert "working tree clean" in status_result.output
     assert pull_result.exit_code == 0
-    assert "拉取成功" in pull_result.output
+    assert "Pull succeeded" in pull_result.output
 
 
 def test_cli_failure_paths(tmp_path):
@@ -79,7 +79,7 @@ repos:
     (tmp_path / "repo1").mkdir()
     non_git = CliRunner().invoke(cli, ["--config", str(config_path), "clone"])
     assert non_git.exit_code == 1
-    assert "目标目录不是 Git 仓库" in non_git.output
+    assert "Target directory is not a Git repository" in non_git.output
 
 
 def test_no_exec_command_exposed():

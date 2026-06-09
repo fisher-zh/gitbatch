@@ -13,7 +13,7 @@ class PullArgs:
 
 class PullOperation:
     name = "pull"
-    description = "批量拉取"
+    description = "Pull repositories"
 
     def run(self, context: OperationContext, repos: tuple[Repository, ...], args: PullArgs | None = None) -> CommandResult:
         pull_args = args or PullArgs()
@@ -21,19 +21,19 @@ class PullOperation:
 
     def _run_one(self, context: OperationContext, repo: Repository, args: PullArgs) -> RepoResult:
         if classify_directory(repo.workdir) != DirectoryState.GIT_REPO:
-            return RepoResult(repo.name, "failed", message="目标目录不是 Git 仓库")
+            return RepoResult(repo.name, "failed", message="Target directory is not a Git repository")
         dirty = context.executor.run(["status", "--porcelain"], cwd=repo.workdir)
         if dirty.returncode != 0:
-            return RepoResult(repo.name, "failed", ("status", "--porcelain"), dirty.returncode, dirty.stdout, dirty.stderr, "执行失败")
+            return RepoResult(repo.name, "failed", ("status", "--porcelain"), dirty.returncode, dirty.stdout, dirty.stderr, "Command failed")
         if dirty.stdout.strip():
-            return RepoResult(repo.name, "skipped", message="工作区有未提交变更")
+            return RepoResult(repo.name, "skipped", message="Working tree has uncommitted changes")
         branch = repo.branch or self._current_branch(context, repo)
         command = self._command(context, branch, args.rebase)
         if context.dry_run:
-            return RepoResult(repo.name, "skipped", tuple(command), message="dry-run：将执行 pull")
+            return RepoResult(repo.name, "skipped", tuple(command), message="dry-run: would run pull")
         result = context.executor.run(command, cwd=repo.workdir)
         status = "success" if result.returncode == 0 else "failed"
-        message = "拉取成功" if status == "success" else "执行失败"
+        message = "Pull succeeded" if status == "success" else "Command failed"
         return RepoResult(repo.name, status, tuple(command), result.returncode, result.stdout, result.stderr, message)
 
     def _current_branch(self, context: OperationContext, repo: Repository) -> str:

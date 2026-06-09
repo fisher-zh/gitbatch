@@ -5,7 +5,7 @@ from gitbatch.reporter import aggregate_results
 
 class ListOperation:
     name = "list"
-    description = "列出配置中的仓库"
+    description = "List configured repositories"
 
     def run(self, context: OperationContext, repos: tuple[Repository, ...], args=None) -> CommandResult:
         results = [

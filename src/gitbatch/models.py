@@ -12,6 +12,11 @@ class Settings:
 
 
 @dataclass(frozen=True)
+class PartialSettings:
+    base_dir: Path | None = None
+
+
+@dataclass(frozen=True)
 class Repository:
     name: str
     url: str
@@ -29,6 +34,7 @@ class Repository:
 class Config:
     settings: Settings
     repos: tuple[Repository, ...]
+    groups: dict[str, PartialSettings] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
