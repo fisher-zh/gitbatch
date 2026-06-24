@@ -8,6 +8,7 @@ from gitbatch.errors import ConfigError
 from gitbatch.models import Config, PartialSettings, Repository, Settings
 
 DEFAULT_CONFIG_PATH = Path("~/.gitbatch/config.yaml")
+LOCAL_CONFIG_FILENAME = ".gitbatch.yaml"
 
 
 def expand_path(value: str | Path) -> Path:
@@ -15,14 +16,24 @@ def expand_path(value: str | Path) -> Path:
     return Path(expanded).resolve()
 
 
+def resolve_config_path(explicit: str | Path | None, cwd: Path | None = None) -> Path:
+    if explicit is not None:
+        return expand_path(explicit)
+    base = cwd if cwd is not None else Path.cwd()
+    local = base / LOCAL_CONFIG_FILENAME
+    if local.is_file():
+        return expand_path(local)
+    return expand_path(DEFAULT_CONFIG_PATH)
+
+
 def load_config(path: str | Path | None = None) -> Config:
-    config_path = expand_path(path or DEFAULT_CONFIG_PATH)
+    config_path = resolve_config_path(path)
     try:
         raw = yaml.safe_load(config_path.read_text())
     except FileNotFoundError as exc:
         raise ConfigError(f"Configuration file does not exist:{config_path}") from exc
     except yaml.YAMLError as exc:
-        raise ConfigError(f"Invalid YAML configuration:{exc}") from exc
+        raise ConfigError(f"Invalid YAML configuration at {config_path}: {exc}") from exc
 
     if raw is None:
         raw = {}

@@ -3,7 +3,7 @@ from typing import Any
 
 import click
 
-from gitbatch.config import load_config
+from gitbatch.config import load_config, resolve_config_path
 from gitbatch.errors import ConfigError, SelectionError
 from gitbatch.git import GitExecutor
 from gitbatch.operations.base import OperationContext
@@ -11,6 +11,7 @@ from gitbatch.operations.clone import CloneOperation
 from gitbatch.operations.list import ListOperation
 from gitbatch.operations.pull import PullArgs, PullOperation
 from gitbatch.operations.status import StatusOperation
+from gitbatch.operations.sync import SyncOperation
 from gitbatch.repo import select_repos
 from gitbatch.reporter import Reporter
 
@@ -19,6 +20,7 @@ OPERATIONS = {
     "clone": CloneOperation(),
     "status": StatusOperation(),
     "pull": PullOperation(),
+    "sync": SyncOperation(),
 }
 
 
@@ -70,7 +72,10 @@ def run_operation(operation_name: str, args: Any = None) -> None:
 def build_context() -> tuple[OperationContext, tuple]:
     ctx = click.get_current_context()
     options = ctx.obj
-    config = load_config(options["config_path"])
+    resolved_path = resolve_config_path(options["config_path"])
+    if options["verbose"]:
+        click.echo(f"Loaded config: {resolved_path}")
+    config = load_config(resolved_path)
     if options["parallel"] is not None:
         config = replace_parallel(config, options["parallel"])
     repos = select_repos(config.repos, options["group_name"], options["repo_names"])
@@ -114,3 +119,27 @@ def status_command() -> None:
 @click.option("--rebase", is_flag=True, default=False)
 def pull_command(rebase: bool) -> None:
     run_operation("pull", PullArgs(rebase=rebase))
+
+
+@cli.command("sync")
+@click.option("--group", "group_name", default=None)
+@click.option("--repo", "repo_names", multiple=True)
+@click.option("--parallel", "parallel", type=click.IntRange(min=1), default=None)
+@click.option("--dry-run", "dry_run", is_flag=True, default=None)
+@click.pass_context
+def sync_command(
+    ctx: click.Context,
+    group_name: str | None,
+    repo_names: tuple[str, ...],
+    parallel: int | None,
+    dry_run: bool | None,
+) -> None:
+    if group_name is not None:
+        ctx.obj["group_name"] = group_name
+    if repo_names:
+        ctx.obj["repo_names"] = repo_names
+    if parallel is not None:
+        ctx.obj["parallel"] = parallel
+    if dry_run is not None:
+        ctx.obj["dry_run"] = dry_run
+    run_operation("sync")

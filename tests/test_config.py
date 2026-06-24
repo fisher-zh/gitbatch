@@ -2,7 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from gitbatch.config import expand_path, load_config, parse_config
+from gitbatch.config import (
+    DEFAULT_CONFIG_PATH,
+    expand_path,
+    load_config,
+    parse_config,
+    resolve_config_path,
+)
 from gitbatch.errors import ConfigError
 
 
@@ -119,3 +125,76 @@ def test_expand_path_handles_home_env_and_relative(monkeypatch, tmp_path):
 def test_invalid_config_raises(raw):
     with pytest.raises(ConfigError):
         parse_config(raw)
+
+
+def _write_local_config(path: Path) -> None:
+    path.write_text(
+        """
+repos:
+  - name: repo1
+    url: git@example.com:org/repo1.git
+"""
+    )
+
+
+def test_resolve_config_path_explicit_wins(tmp_path):
+    local = tmp_path / ".gitbatch.yaml"
+    local.write_text("repos: []")
+    explicit = tmp_path / "explicit.yaml"
+    explicit.write_text("repos: []")
+
+    resolved = resolve_config_path(explicit, cwd=tmp_path)
+
+    assert resolved == expand_path(explicit)
+
+
+def test_resolve_config_path_finds_local_dotfile(tmp_path):
+    local = tmp_path / ".gitbatch.yaml"
+    local.write_text("repos: []")
+
+    resolved = resolve_config_path(None, cwd=tmp_path)
+
+    assert resolved == expand_path(local)
+
+
+def test_resolve_config_path_ignores_non_dotfile_variant(tmp_path):
+    (tmp_path / "gitbatch.yaml").write_text("repos: []")
+
+    resolved = resolve_config_path(None, cwd=tmp_path)
+
+    assert resolved == expand_path(DEFAULT_CONFIG_PATH)
+
+
+def test_resolve_config_path_falls_back_to_default(tmp_path):
+    resolved = resolve_config_path(None, cwd=tmp_path)
+
+    assert resolved == expand_path(DEFAULT_CONFIG_PATH)
+
+
+def test_load_config_uses_local_dotfile(monkeypatch, tmp_path):
+    _write_local_config(tmp_path / ".gitbatch.yaml")
+    monkeypatch.chdir(tmp_path)
+
+    config = load_config()
+
+    assert config.repos[0].name == "repo1"
+
+
+def test_load_config_local_invalid_yaml_does_not_fall_back(monkeypatch, tmp_path):
+    (tmp_path / ".gitbatch.yaml").write_text(": : :\n  - not valid")
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ConfigError) as exc:
+        load_config()
+
+    assert ".gitbatch.yaml" in str(exc.value)
+
+
+def test_load_config_default_path_used_when_no_local(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("gitbatch.config.DEFAULT_CONFIG_PATH", Path("/nonexistent/no-such.yaml"))
+
+    with pytest.raises(ConfigError) as exc:
+        load_config()
+
+    assert "no-such.yaml" in str(exc.value)

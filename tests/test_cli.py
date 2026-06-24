@@ -65,3 +65,14 @@ def test_cli_missing_repo_selector_exits_2(tmp_path):
 
     assert result.exit_code == 2
     assert "Repo not found" in result.output
+
+
+def test_cli_sync_accepts_group_after_command(tmp_path):
+    config_path = tmp_path / "config.yaml"
+    write_config(config_path)
+
+    result = CliRunner().invoke(cli, ["--config", str(config_path), "sync", "--group", "work", "--dry-run"])
+
+    assert result.exit_code == 0
+    assert "repo1" in result.output
+    assert "repo2" not in result.output

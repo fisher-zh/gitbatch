@@ -1,51 +1,54 @@
 # gitbatch
 
-`gitbatch` is a command-line tool for developers to manage multiple Git repositories in batches from a single YAML configuration file. The current version supports listing repositories, batch cloning, checking status, and batch pulling.
+`gitbatch` is a command-line tool for managing many Git repositories from one YAML configuration file. It can list configured repositories, clone missing workdirs, inspect status, pull updates, and sync existing workdirs with configured URLs and branches.
 
 Languages: English | [中文](README.zh.md)
 
 ## Features
 
-- Configure multiple Git repositories in one YAML file
-- Select target repositories by `group` or `repo name`
-- Built-in `list`, `clone`, `status`, and `pull` commands
-- `clone` skips existing Git repositories by default
-- `pull` uses `git pull --ff-only` by default and skips repositories with uncommitted working-tree changes
-- Calls `subprocess` with argument lists and does not use `shell=True`
-- Inherits the local Git, SSH, and shell environment by default
-- Optionally passes a custom SSH command through `GIT_SSH_COMMAND`
-- Supports concurrent execution, dry-run, verbose output, and log files
-- User-visible output uses English by default
+- Manage multiple Git repositories from a single YAML file.
+- Auto-discover `./.gitbatch.yaml` in the current directory, with fallback to `~/.gitbatch/config.yaml`.
+- Select repositories by `--group` and one or more `--repo` names.
+- Run built-in `list`, `clone`, `status`, `pull`, and `sync` commands.
+- Inherit `base_dir` from global settings, group settings, or repo-level overrides.
+- Execute repository operations concurrently with configurable parallelism.
+- Preview mutating operations with `--dry-run`.
+- Print verbose details with `--verbose` or write them to `--log-file`.
+- Invoke Git through argument lists without `shell=True`.
+- Reuse the local Git and SSH environment; optionally pass `GIT_SSH_COMMAND` through configuration.
 
 ## Installation
 
-For development, install in editable mode:
+For development use, install from the project root in editable mode:
 
 ```bash
 python -m pip install -e .
 ```
 
-Install test dependencies:
+Install test dependencies and run the test suite:
 
 ```bash
 python -m pip install -e '.[test]'
-```
-
-Run tests:
-
-```bash
 pytest
 ```
 
-## Configuration File
+Verify the CLI is available:
 
-Default configuration path:
-
-```text
-~/.gitbatch/config.yaml
+```bash
+gitbatch --help
 ```
 
-Example configuration:
+## Configuration
+
+`gitbatch` resolves the configuration path in this order:
+
+1. `--config <path>` when provided.
+2. `./.gitbatch.yaml` in the current working directory, if present.
+3. `~/.gitbatch/config.yaml`.
+
+Only the exact local filename `.gitbatch.yaml` is auto-discovered. If that file exists but is invalid, the error is reported and `gitbatch` does not fall back to the global default.
+
+Example:
 
 ```yaml
 settings:
@@ -62,27 +65,30 @@ groups:
     base_dir: ~/personal
 
 repos:
-  - name: repo1
-    url: git@example.com:org/repo1.git
+  - name: api
+    url: git@example.com:team/api.git
     group: work
-    dir: repo1
     branch: main
 
-  - name: repo2
-    url: git@example.com:org/repo2.git
+  - name: web
+    url: git@example.com:team/web.git
     group: work
-    dir: repo2
+    dir: frontend
     branch: develop
 
-  - name: dotfiles
-    url: git@example.com:user/dotfiles.git
+  - name: notes
+    url: git@example.com:user/notes.git
     group: personal
-    base_dir: ~/dotfiles
+    base_dir: ~/notes
 ```
+
+Repository workdirs are resolved as `base_dir / dir`. `dir` defaults to `name`; repo-level `base_dir` overrides group-level `base_dir`, which overrides `settings.base_dir`.
+
+See the [Usage Guide](docs/usage.md) for all fields, validation rules, inheritance behavior, and examples.
 
 ## Quick Start
 
-List all repositories:
+List all configured repositories:
 
 ```bash
 gitbatch list
@@ -94,25 +100,25 @@ Use a specific configuration file:
 gitbatch --config ./config.yaml list
 ```
 
-Clone all missing repositories from the configuration:
+Clone all missing repositories:
 
 ```bash
 gitbatch clone
 ```
 
-Clone by group:
+Clone only one group:
 
 ```bash
 gitbatch --group work clone
 ```
 
-Check the status of a specific repository:
+Check specific repositories:
 
 ```bash
-gitbatch --repo repo1 status
+gitbatch --repo api --repo web status
 ```
 
-Pull repositories in batches:
+Pull one group with the default fast-forward-only mode:
 
 ```bash
 gitbatch --group work pull
@@ -124,21 +130,17 @@ Pull with rebase:
 gitbatch --group work pull --rebase
 ```
 
-Preview the operations without executing them:
+Sync existing workdirs after changing configured URLs or branches:
+
+```bash
+gitbatch sync --group work
+```
+
+Preview a mutating operation:
 
 ```bash
 gitbatch --dry-run --group work clone
 ```
-
-For more details, see the [Usage Guide](docs/usage.md).
-
-## Maintainer Reading Guide
-
-For code maintenance, read the layer README files closest to the code being changed:
-
-- [Core package](src/gitbatch/README.md): CLI dispatch, configuration loading, repository selection, Git execution, reporting, and shared models.
-- [Operations layer](src/gitbatch/operations/README.md): operation abstractions, concurrent runner behavior, and concrete `list` / `clone` / `status` / `pull` logic.
-- [Tests](tests/README.md): test file responsibilities, coverage intent, and where to add future tests.
 
 ## Commands
 
@@ -146,34 +148,49 @@ For code maintenance, read the layer README files closest to the code being chan
 
 | Option | Description |
 |--------|-------------|
-| `--config <path>` | Specify the configuration file path. Defaults to `~/.gitbatch/config.yaml` |
-| `--group <name>` | Select only repositories in the specified group |
-| `--repo <name>` | Select only the specified repository. Can be repeated |
-| `--parallel <n>` | Override the configured concurrency. Must be greater than 0 |
-| `--dry-run` | Show the operations that would be executed without running Git commands |
-| `--verbose` | Print detailed execution information |
-| `--log-file <path>` | Write detailed execution information to a log file |
+| `--config <path>` | Use a specific configuration file path |
+| `--group <name>` | Select repositories in one group |
+| `--repo <name>` | Select a repository by name; can be repeated |
+| `--parallel <n>` | Override configured concurrency; must be greater than 0 |
+| `--dry-run` | Report planned mutating actions without executing them |
+| `--verbose` | Print detailed command output |
+| `--log-file <path>` | Append detailed command output to a log file |
 
 ### Subcommands
 
 | Command | Description |
 |---------|-------------|
-| `list` | List repositories from the configuration |
-| `clone` | Clone missing repositories and skip existing Git repositories |
-| `status` | Check local repository status |
-| `pull` | Pull repositories. Defaults to `--ff-only` |
+| `list` | List selected repositories from configuration |
+| `clone` | Clone missing workdirs, skip existing Git repositories, fail on existing non-Git directories |
+| `status` | Report current branch and working-tree state for selected Git repositories |
+| `pull` | Run `git pull --ff-only <remote> <branch>` by default; supports `--rebase` |
+| `sync` | Clone missing workdirs, reconcile `origin`, switch to configured branches when safe, then fast-forward pull |
+
+`sync` also accepts command-local `--group`, `--repo`, `--parallel`, and `--dry-run` options, so both `gitbatch --group work sync` and `gitbatch sync --group work` are supported.
+
+Detailed command behavior and troubleshooting are documented in [docs/usage.md](docs/usage.md).
+
+## Maintainer Reading Guide
+
+For code maintenance, read the layer README files closest to the code being changed:
+
+- [Core package](src/gitbatch/README.md): CLI dispatch, configuration loading, repository selection, Git execution, reporting, and shared models.
+- [Operations layer](src/gitbatch/operations/README.md): operation abstractions, concurrent runner behavior, and concrete `list` / `clone` / `status` / `pull` / `sync` logic.
+- [Tests](tests/README.md): test file responsibilities, coverage intent, and where to add future tests.
 
 ## Security Notes
 
-`gitbatch` does not read, store, or host SSH private keys, tokens, or passwords. It reuses the Git and SSH configuration from the current shell environment, such as `ssh-agent`, `~/.ssh/config`, and `SSH_AUTH_SOCK`.
+`gitbatch` does not read, store, or host SSH private keys, tokens, or passwords. It reuses the Git and SSH configuration from the current shell environment, such as `ssh-agent`, `~/.ssh/config`, Git config, and `SSH_AUTH_SOCK`.
 
 The current version does not expose `gitbatch exec` and does not execute arbitrary shell commands. All Git invocations are executed through argument lists.
+
+Output and log details redact credentials embedded in URLs.
 
 ## Exit Codes
 
 | Exit Code | Description |
 |-----------|-------------|
-| `0` | All target repositories succeeded or were safely skipped |
+| `0` | All selected repositories succeeded or were safely skipped |
 | `1` | At least one repository operation failed |
-| `2` | Configuration error or command argument error |
+| `2` | Configuration error, selection error, or command argument error |
 | `130` | Interrupted by user |

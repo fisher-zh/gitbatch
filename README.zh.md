@@ -1,51 +1,54 @@
 # gitbatch
 
-`gitbatch` 是一个面向开发者的命令行工具，用于基于单个 YAML 配置文件批量管理多个 Git 仓库。当前版本支持列出仓库、批量克隆、查看状态和批量拉取。
+`gitbatch` 是一个命令行工具，用于通过单个 YAML 配置文件管理多个 Git 仓库。它可以列出配置仓库、克隆缺失工作目录、查看状态、拉取更新，并把已有工作目录同步到配置中的 URL 和 branch。
 
 语言：[English](README.md) | 中文
 
 ## 功能特性
 
-- 使用 YAML 文件集中配置多个 Git 仓库
-- 支持按 `group` 或 `repo name` 选择目标仓库
-- 支持 `list`、`clone`、`status`、`pull` 四个内置命令
-- `clone` 对已存在的 Git 仓库默认跳过
-- `pull` 默认使用 `git pull --ff-only`，并在工作区有未提交变更时跳过
-- 使用参数列表调用 `subprocess`，不使用 `shell=True`
-- 默认继承本机 Git、SSH 和 shell 环境
-- 可选通过 `GIT_SSH_COMMAND` 传递自定义 SSH 命令
-- 支持并发执行、dry-run、verbose 输出和 log file
-- 用户可见输出默认使用英文
+- 使用单个 YAML 文件管理多个 Git 仓库。
+- 自动发现当前目录下的 `./.gitbatch.yaml`，否则回退到 `~/.gitbatch/config.yaml`。
+- 支持通过 `--group` 和一个或多个 `--repo` 名称选择仓库。
+- 提供内置 `list`、`clone`、`status`、`pull`、`sync` 命令。
+- 支持从全局 settings、group settings 或 repo 覆盖项继承 `base_dir`。
+- 使用可配置并发数并发执行仓库操作。
+- 使用 `--dry-run` 预览会修改状态的操作。
+- 使用 `--verbose` 输出详细信息，或通过 `--log-file` 写入日志文件。
+- 通过参数列表调用 Git，不使用 `shell=True`。
+- 复用本机 Git 和 SSH 环境；也可通过配置传递 `GIT_SSH_COMMAND`。
 
 ## 安装
 
-开发环境中可使用 editable 安装：
+开发使用时，在项目根目录以 editable 模式安装：
 
 ```bash
 python -m pip install -e .
 ```
 
-安装测试依赖：
+安装测试依赖并运行测试套件：
 
 ```bash
 python -m pip install -e '.[test]'
-```
-
-运行测试：
-
-```bash
 pytest
 ```
 
-## 配置文件
+确认 CLI 可用：
 
-默认配置路径：
-
-```text
-~/.gitbatch/config.yaml
+```bash
+gitbatch --help
 ```
 
-示例配置：
+## 配置
+
+`gitbatch` 按以下顺序解析配置路径：
+
+1. 已传入的 `--config <path>`。
+2. 当前工作目录下的 `./.gitbatch.yaml`（如果存在）。
+3. `~/.gitbatch/config.yaml`。
+
+只有严格匹配 `.gitbatch.yaml` 的本地文件名会被自动发现。如果该文件存在但内容非法，错误会被直接报告，`gitbatch` 不会回退到全局默认配置。
+
+示例：
 
 ```yaml
 settings:
@@ -62,57 +65,60 @@ groups:
     base_dir: ~/personal
 
 repos:
-  - name: repo1
-    url: git@example.com:org/repo1.git
+  - name: api
+    url: git@example.com:team/api.git
     group: work
-    dir: repo1
     branch: main
 
-  - name: repo2
-    url: git@example.com:org/repo2.git
+  - name: web
+    url: git@example.com:team/web.git
     group: work
-    dir: repo2
+    dir: frontend
     branch: develop
 
-  - name: dotfiles
-    url: git@example.com:user/dotfiles.git
+  - name: notes
+    url: git@example.com:user/notes.git
     group: personal
-    base_dir: ~/dotfiles
+    base_dir: ~/notes
 ```
+
+仓库工作目录解析为 `base_dir / dir`。`dir` 默认使用 `name`；repo 级 `base_dir` 覆盖 group 级 `base_dir`，后者覆盖 `settings.base_dir`。
+
+完整字段、校验规则、继承行为和更多示例见 [使用文档](docs/usage.zh.md)。
 
 ## 快速开始
 
-列出所有仓库：
+列出所有配置仓库：
 
 ```bash
 gitbatch list
 ```
 
-指定配置文件：
+使用指定配置文件：
 
 ```bash
 gitbatch --config ./config.yaml list
 ```
 
-克隆配置中的全部缺失仓库：
+克隆所有缺失仓库：
 
 ```bash
 gitbatch clone
 ```
 
-按分组克隆：
+只克隆某个 group：
 
 ```bash
 gitbatch --group work clone
 ```
 
-查看指定仓库状态：
+查看指定仓库：
 
 ```bash
-gitbatch --repo repo1 status
+gitbatch --repo api --repo web status
 ```
 
-批量拉取：
+使用默认 fast-forward-only 模式拉取某个 group：
 
 ```bash
 gitbatch --group work pull
@@ -124,21 +130,17 @@ gitbatch --group work pull
 gitbatch --group work pull --rebase
 ```
 
-只预览将执行的操作：
+配置中的 URL 或 branch 变更后，同步已有工作目录：
+
+```bash
+gitbatch sync --group work
+```
+
+预览会修改状态的操作：
 
 ```bash
 gitbatch --dry-run --group work clone
 ```
-
-更多使用说明见 [使用文档](docs/usage.zh.md)。
-
-## 维护者阅读入口
-
-维护代码时，优先阅读离改动位置最近的层级 README：
-
-- [核心包](src/gitbatch/README.md)：CLI 分发、配置加载、仓库选择、Git 执行、结果报告和共享模型。
-- [操作层](src/gitbatch/operations/README.md)：operation 抽象、并发 runner 行为，以及 `list` / `clone` / `status` / `pull` 具体逻辑。
-- [测试层](tests/README.md)：测试文件职责、覆盖意图和新增测试放置规则。
 
 ## 命令
 
@@ -146,34 +148,49 @@ gitbatch --dry-run --group work clone
 
 | 参数 | 说明 |
 |------|------|
-| `--config <path>` | 指定配置文件路径，默认 `~/.gitbatch/config.yaml` |
-| `--group <name>` | 只选择指定分组的仓库 |
-| `--repo <name>` | 只选择指定仓库，可重复指定 |
+| `--config <path>` | 使用指定配置文件路径 |
+| `--group <name>` | 选择某个 group 中的仓库 |
+| `--repo <name>` | 按名称选择仓库，可重复指定 |
 | `--parallel <n>` | 覆盖配置中的并发数，必须大于 0 |
-| `--dry-run` | 只显示将执行的操作，不实际执行 Git 命令 |
-| `--verbose` | 输出详细执行信息 |
-| `--log-file <path>` | 将详细执行信息写入日志文件 |
+| `--dry-run` | 报告计划执行的修改性操作，但不实际执行 |
+| `--verbose` | 输出详细命令信息 |
+| `--log-file <path>` | 将详细命令信息追加写入日志文件 |
 
 ### 子命令
 
 | 命令 | 说明 |
 |------|------|
-| `list` | 列出配置中的仓库 |
-| `clone` | 克隆缺失的仓库，跳过已存在的 Git 仓库 |
-| `status` | 查看本地仓库状态 |
-| `pull` | 拉取仓库，默认 `--ff-only` |
+| `list` | 从配置中列出选中的仓库 |
+| `clone` | 克隆缺失工作目录，跳过已有 Git 仓库，已有非 Git 目录时报错 |
+| `status` | 报告选中 Git 仓库的当前 branch 和工作区状态 |
+| `pull` | 默认执行 `git pull --ff-only <remote> <branch>`；支持 `--rebase` |
+| `sync` | 克隆缺失工作目录、对齐 `origin`、在安全时切换到配置 branch，然后执行 fast-forward pull |
+
+`sync` 也支持命令局部的 `--group`、`--repo`、`--parallel` 和 `--dry-run` 选项，因此 `gitbatch --group work sync` 和 `gitbatch sync --group work` 都可使用。
+
+详细命令行为和故障排查见 [docs/usage.zh.md](docs/usage.zh.md)。
+
+## 维护者阅读入口
+
+维护代码时，优先阅读离改动位置最近的层级 README：
+
+- [核心包](src/gitbatch/README.md)：CLI 分发、配置加载、仓库选择、Git 执行、结果报告和共享模型。
+- [操作层](src/gitbatch/operations/README.md)：operation 抽象、并发 runner 行为，以及 `list` / `clone` / `status` / `pull` / `sync` 具体逻辑。
+- [测试层](tests/README.md)：测试文件职责、覆盖意图和新增测试放置规则。
 
 ## 安全说明
 
-`gitbatch` 不读取、不保存、不托管 SSH private key、token 或 password。工具默认复用当前 shell 环境中的 Git 和 SSH 配置，例如 `ssh-agent`、`~/.ssh/config` 和 `SSH_AUTH_SOCK`。
+`gitbatch` 不读取、不保存、不托管 SSH private key、token 或 password。它复用当前 shell 环境中的 Git 和 SSH 配置，例如 `ssh-agent`、`~/.ssh/config`、Git config 和 `SSH_AUTH_SOCK`。
 
 当前版本不暴露 `gitbatch exec`，也不执行任意 shell 命令。所有 Git 调用都通过参数列表执行。
+
+输出和日志详情会对 URL 中嵌入的凭据做脱敏。
 
 ## 退出码
 
 | 退出码 | 说明 |
 |--------|------|
-| `0` | 所有目标仓库成功或安全跳过 |
+| `0` | 所有选中仓库成功或安全跳过 |
 | `1` | 至少一个仓库操作失败 |
-| `2` | 配置错误或命令参数错误 |
+| `2` | 配置错误、选择错误或命令参数错误 |
 | `130` | 用户中断 |
